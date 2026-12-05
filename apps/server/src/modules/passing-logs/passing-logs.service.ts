@@ -37,8 +37,12 @@ export class PassingLogsService {
         direction: string;
         handoverPaperPath?: string | null;
         handoverPaperOriginalName?: string | null;
+        handoverPaperData?: Buffer | null;
+        handoverPaperContentType?: string | null;
         passingPaperPath?: string | null;
         passingPaperOriginalName?: string | null;
+        passingPaperData?: Buffer | null;
+        passingPaperContentType?: string | null;
     }) {
         const id = crypto.randomUUID();
         const dir = (data.direction || '').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
@@ -47,8 +51,9 @@ export class PassingLogsService {
         await pool.execute(
             `INSERT INTO rider_bike_movements 
                 (id, bike_number, phone, rider_name, rider_id, city, company, movement_date, movement_time, direction,
-                 handover_paper_path, handover_paper_original_name, passing_paper_path, passing_paper_original_name)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 handover_paper_path, handover_paper_original_name, handover_paper_data, handover_paper_content_type,
+                 passing_paper_path, passing_paper_original_name, passing_paper_data, passing_paper_content_type)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 id,
                 data.bikeNumber.trim(),
@@ -62,8 +67,12 @@ export class PassingLogsService {
                 dir,
                 data.handoverPaperPath || null,
                 data.handoverPaperOriginalName || null,
+                data.handoverPaperData || null,
+                data.handoverPaperContentType || null,
                 data.passingPaperPath || null,
-                data.passingPaperOriginalName || null
+                data.passingPaperOriginalName || null,
+                data.passingPaperData || null,
+                data.passingPaperContentType || null
             ]
         );
 
@@ -72,7 +81,11 @@ export class PassingLogsService {
                     city, company, movement_date AS movementDate, movement_time AS movementTime,
                     direction, created_at AS createdAt,
                     handover_paper_path AS handoverPaperPath, handover_paper_original_name AS handoverPaperOriginalName,
-                    passing_paper_path AS passingPaperPath, passing_paper_original_name AS passingPaperOriginalName
+                    (handover_paper_data IS NOT NULL) AS hasHandoverPaper,
+                    handover_paper_content_type AS handoverPaperContentType,
+                    passing_paper_path AS passingPaperPath, passing_paper_original_name AS passingPaperOriginalName,
+                    (passing_paper_data IS NOT NULL) AS hasPassingPaper,
+                    passing_paper_content_type AS passingPaperContentType
              FROM rider_bike_movements WHERE id = ?`,
             [id]
         );
@@ -86,7 +99,11 @@ export class PassingLogsService {
                     city, company, movement_date AS movementDate, movement_time AS movementTime,
                     direction, created_at AS createdAt,
                     handover_paper_path AS handoverPaperPath, handover_paper_original_name AS handoverPaperOriginalName,
-                    passing_paper_path AS passingPaperPath, passing_paper_original_name AS passingPaperOriginalName
+                    (handover_paper_data IS NOT NULL) AS hasHandoverPaper,
+                    handover_paper_content_type AS handoverPaperContentType,
+                    passing_paper_path AS passingPaperPath, passing_paper_original_name AS passingPaperOriginalName,
+                    (passing_paper_data IS NOT NULL) AS hasPassingPaper,
+                    passing_paper_content_type AS passingPaperContentType
              FROM rider_bike_movements ORDER BY created_at DESC LIMIT ` + limit
         );
         return rows;
@@ -98,7 +115,34 @@ export class PassingLogsService {
                     city, company, movement_date AS movementDate, movement_time AS movementTime,
                     direction, created_at AS createdAt,
                     handover_paper_path AS handoverPaperPath, handover_paper_original_name AS handoverPaperOriginalName,
-                    passing_paper_path AS passingPaperPath, passing_paper_original_name AS passingPaperOriginalName
+                    (handover_paper_data IS NOT NULL) AS hasHandoverPaper,
+                    handover_paper_content_type AS handoverPaperContentType,
+                    passing_paper_path AS passingPaperPath, passing_paper_original_name AS passingPaperOriginalName,
+                    (passing_paper_data IS NOT NULL) AS hasPassingPaper,
+                    passing_paper_content_type AS passingPaperContentType
+             FROM rider_bike_movements WHERE id = ?`,
+            [id]
+        );
+        return rows[0] || null;
+    }
+
+    static async getRiderMovementDocument(id: string, kind: 'handover' | 'passing') {
+        const columns = kind === 'handover'
+            ? {
+                data: 'handover_paper_data',
+                contentType: 'handover_paper_content_type',
+                originalName: 'handover_paper_original_name',
+                path: 'handover_paper_path'
+            }
+            : {
+                data: 'passing_paper_data',
+                contentType: 'passing_paper_content_type',
+                originalName: 'passing_paper_original_name',
+                path: 'passing_paper_path'
+            };
+        const [rows]: any = await pool.execute(
+            `SELECT ${columns.data} AS documentData, ${columns.contentType} AS contentType,
+                    ${columns.originalName} AS originalName, ${columns.path} AS filePath
              FROM rider_bike_movements WHERE id = ?`,
             [id]
         );

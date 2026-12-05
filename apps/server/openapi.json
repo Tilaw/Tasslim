@@ -1415,12 +1415,12 @@
                   "handoverPaper": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Handover papers image file (JPEG, PNG, GIF, WebP, max 5MB)"
+                    "description": "Handover papers image (JPEG, PNG, GIF, WebP) or PDF, max 5MB"
                   },
                   "passingPaper": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Passing-in/out papers image file (JPEG, PNG, GIF, WebP, max 5MB)"
+                    "description": "Passing-in/out papers image (JPEG, PNG, GIF, WebP) or PDF, max 5MB"
                   }
                 }
               }
@@ -1444,9 +1444,9 @@
                             "id": { "type": "string", "format": "uuid" },
                             "bikeNumber": { "type": "string" },
                             "direction": { "type": "string" },
-                            "handoverPaperPath": { "type": "string", "nullable": true, "description": "Relative path to uploaded handover document" },
+                            "handoverPaperPath": { "type": "string", "nullable": true, "description": "Legacy disk path when applicable" },
                             "handoverPaperOriginalName": { "type": "string", "nullable": true },
-                            "passingPaperPath": { "type": "string", "nullable": true, "description": "Relative path to uploaded passing document" },
+                            "passingPaperPath": { "type": "string", "nullable": true, "description": "Legacy disk path when applicable" },
                             "passingPaperOriginalName": { "type": "string", "nullable": true }
                           }
                         }
@@ -1510,6 +1510,23 @@
               } 
             } 
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/passing-logs/rider-movements/{id}/documents/{kind}": {
+      "get": {
+        "tags": ["Passing logs"],
+        "summary": "Fetch a rider movement document",
+        "description": "Returns a private image or PDF for an existing movement. Requires authentication.",
+        "operationId": "getRiderMovementDocument",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "Movement UUID", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "kind", "in": "path", "required": true, "schema": { "type": "string", "enum": ["handover", "passing"] } }
+        ],
+        "responses": {
+          "200": { "description": "Document bytes returned inline as the stored content type." },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
