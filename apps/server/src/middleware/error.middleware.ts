@@ -5,8 +5,11 @@ import { logger } from '../utils/logger.js';
  * Global Error Handler Middleware
  */
 export const errorMiddleware = (err: any, req: Request, res: Response, next: NextFunction) => {
-    const status = err.status || 500;
-    const message = err.message || 'Internal Server Error';
+    const isUploadError = err.name === 'MulterError';
+    const status = err.status || (isUploadError ? 400 : 500);
+    const message = isUploadError && err.code === 'LIMIT_FILE_SIZE'
+        ? 'Each document must be 5MB or smaller.'
+        : err.message || 'Internal Server Error';
     const code = err.code || 'INTERNAL_ERROR';
 
     // Log the error details with stack trace for 500s
