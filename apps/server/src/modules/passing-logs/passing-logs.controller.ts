@@ -120,6 +120,19 @@ export class PassingLogsController {
         }
     }
 
+    static async deleteRiderMovement(req: AuthRequest, res: Response, next: NextFunction) {
+        try {
+            const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+            const deleted = await PassingLogsService.deleteRiderMovement(id);
+            if (!deleted) {
+                return res.status(404).json({ success: false, error: { message: 'Movement not found' } });
+            }
+            res.json({ success: true, data: { id } });
+        } catch (e) {
+            next(e);
+        }
+    }
+
     static async getRiderMovementDocument(req: AuthRequest, res: Response, next: NextFunction) {
         try {
             const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;

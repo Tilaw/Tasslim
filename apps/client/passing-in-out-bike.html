@@ -39,8 +39,84 @@
             gap: 14px;
         }
 
+        .movement-row {
+            cursor: pointer;
+        }
+
+        .movement-row:hover,
+        .movement-row.is-selected {
+            background: #eff6ff;
+        }
+
+        .movement-details-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .details-modal {
+            display: none;
+            position: fixed;
+            z-index: 9000;
+            inset: 0;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto;
+            background: rgba(15, 23, 42, 0.68);
+        }
+
+        .details-modal.active {
+            display: flex;
+        }
+
+        .movement-details-card {
+            width: min(920px, 100%);
+            max-height: calc(100vh - 40px);
+            margin: auto;
+            overflow-y: auto;
+            background: #fff;
+        }
+
+        body.movement-details-open {
+            overflow: hidden;
+        }
+
+        .movement-detail {
+            min-width: 0;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+
+        .movement-detail-label {
+            display: block;
+            margin-bottom: 5px;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .movement-detail-value {
+            overflow-wrap: anywhere;
+            color: #0f172a;
+            font-weight: 600;
+        }
+
         @media (max-width: 640px) {
             .form-grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .movement-details-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .movement-details-grid {
                 grid-template-columns: 1fr;
             }
         }
@@ -359,6 +435,26 @@
                     </div>
                 </div>
             </div>
+
+            <div class="details-modal" id="movementDetailsModal"
+                onclick="if(event.target === this) RiderIoPage.closeDetails()">
+                <div class="card log-card movement-details-card" id="movementDetailsCard"
+                    role="dialog" aria-modal="true" aria-labelledby="movementDetailsHeading" tabindex="-1">
+                    <div class="card-header"
+                        style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                        <h3 id="movementDetailsHeading" style="margin:0;">Movement details</h3>
+                        <div style="display:flex;gap:8px;">
+                            <button type="button" id="detailDeleteButton" class="btn btn-danger"
+                                style="display:none;" onclick="RiderIoPage.deleteSelectedMovement()">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                            <button type="button" class="btn" style="background:#f1f5f9;color:#334155;"
+                                onclick="RiderIoPage.closeDetails()">Close</button>
+                        </div>
+                    </div>
+                    <div id="movementDetailsContent" class="card-body"></div>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -436,8 +532,14 @@
             _submitting: false,
             _allMovements: [], // Store all movements for client-side filtering
             _filteredMovements: [], // Store filtered results
+            _canDelete: false,
+            _selectedMovement: null,
+            _selectedMovementId: null,
+            _detailRequestVersion: 0,
 
             init() {
+                const user = App.getCurrentUser();
+                this._canDelete = Boolean(user && ['super_admin', 'admin', 'store_manager'].includes(user.role));
                 const d = new Date();
                 document.getElementById('mDate').value = d.toISOString().slice(0, 10);
                 document.getElementById('mTime').value = d.toTimeString().slice(0, 5);
@@ -452,6 +554,12 @@
                         }
                     });
                 }
+                document.addEventListener('keydown', (event) => {
+                    const modal = document.getElementById('movementDetailsModal');
+                    if (event.key === 'Escape' && modal.classList.contains('active')) {
+                        this.closeDetails();
+                    }
+                });
             },
 
             _esc(s) {
@@ -491,6 +599,24 @@
                     const when = r.createdAt ? new Date(r.createdAt).toLocaleString() : '-';
                     const md = r.movementDate || '-';
                     const mt = r.movementTime || '-';
+                    const encodedId = encodeURIComponent(r.id || '');
+                    tr.classList.add('movement-row');
+                    tr.dataset.movementId = String(r.id || '');
+                    tr.tabIndex = 0;
+                    tr.setAttribute('aria-label', `View movement details for bike ${r.bikeNumber || ''}`);
+                    if (String(r.id) === String(this._selectedMovementId)) {
+                        tr.classList.add('is-selected');
+                    }
+                    tr.addEventListener('click', (event) => {
+                        if (event.target.closest('button, a')) return;
+                        this.showDetails(encodedId);
+                    });
+                    tr.addEventListener('keydown', (event) => {
+                        if (event.target === tr && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            this.showDetails(encodedId);
+                        }
+                    });
                     
                     let docsHtml = '';
                     const hasHandoverPaper = Boolean(r.handoverPaperPath || r.hasHandoverPaper);
@@ -512,10 +638,13 @@
                         docsHtml = '-';
                     }
 
-                    const firstDocument = hasHandoverPaper ? 'handover' : (hasPassingPaper ? 'passing' : '');
-                    const actionsHtml = firstDocument
-                        ? `<button onclick="RiderIoPage.showDocument('${encodeURIComponent(r.id)}', '${firstDocument}')" class="btn" style="padding:4px 8px;background:#eff6ff;color:#1d4ed8;">View</button>`
-                        : '-';
+                    const actionsHtml = `<div style="display:flex;gap:5px;align-items:center;">
+                        <button type="button" class="btn" onclick="RiderIoPage.showDetails('${encodedId}')"
+                            style="padding:4px 8px;background:#eff6ff;color:#1d4ed8;">Details</button>
+                        ${this._canDelete ? `<button type="button" class="btn btn-danger"
+                            onclick="RiderIoPage.deleteMovement('${encodedId}')" title="Delete movement"
+                            style="padding:4px 8px;"><i class="fas fa-trash"></i></button>` : ''}
+                    </div>`;
                     tr.innerHTML = `
                         <td>${actionsHtml}</td>
                         <td>${this._esc(when)}</td>
@@ -588,6 +717,132 @@
                     } else {
                         countEl.textContent = `Showing ${filtered} of ${total} movement${total !== 1 ? 's' : ''}`;
                     }
+                }
+            },
+
+            async showDetails(encodedId) {
+                const movementId = decodeURIComponent(encodedId);
+                const modal = document.getElementById('movementDetailsModal');
+                const card = document.getElementById('movementDetailsCard');
+                const content = document.getElementById('movementDetailsContent');
+                const heading = document.getElementById('movementDetailsHeading');
+                const deleteButton = document.getElementById('detailDeleteButton');
+                const requestVersion = ++this._detailRequestVersion;
+                this._selectedMovementId = movementId;
+                this._selectedMovement = null;
+                modal.classList.add('active');
+                document.body.classList.add('movement-details-open');
+                card.focus({ preventScroll: true });
+                heading.textContent = 'Movement details';
+                content.innerHTML = '<p style="color:#64748b;margin:0;">Loading movement details...</p>';
+                deleteButton.style.display = this._canDelete ? 'inline-flex' : 'none';
+                document.querySelectorAll('#recentMove .movement-row').forEach((row) => {
+                    row.classList.toggle('is-selected', row.dataset.movementId === movementId);
+                });
+
+                try {
+                    const res = await App.apiCall(`/passing-logs/rider-movements/${encodeURIComponent(movementId)}`, 'GET');
+                    if (requestVersion !== this._detailRequestVersion) return;
+                    if (!res || !res.success || !res.data) throw new Error('Movement details were not found.');
+                    const movement = res.data;
+                    this._selectedMovement = movement;
+                    heading.textContent = `Movement details - ${movement.bikeNumber || 'Bike'}`;
+
+                    const fields = [
+                        ['Direction', movement.direction],
+                        ['Bike number', movement.bikeNumber],
+                        ['Phone number', movement.phone],
+                        ['Rider name', movement.riderName],
+                        ['Rider ID', movement.riderId],
+                        ['City', movement.city],
+                        ['Company', movement.company],
+                        ['Movement date', movement.movementDate],
+                        ['Movement time', movement.movementTime],
+                        ['Recorded at', movement.createdAt ? new Date(movement.createdAt).toLocaleString() : ''],
+                        ['Transaction ID', movement.id]
+                    ];
+                    const fieldsHtml = fields.map(([label, value]) => `
+                        <div class="movement-detail">
+                            <span class="movement-detail-label">${this._esc(label)}</span>
+                            <span class="movement-detail-value">${this._esc(value || '-')}</span>
+                        </div>`).join('');
+
+                    const attachments = [];
+                    if (movement.handoverPaperPath || movement.hasHandoverPaper) {
+                        attachments.push({
+                            kind: 'handover',
+                            title: 'Handover papers',
+                            name: movement.handoverPaperOriginalName || 'Open handover document',
+                            type: movement.handoverPaperContentType
+                        });
+                    }
+                    if (movement.passingPaperPath || movement.hasPassingPaper) {
+                        attachments.push({
+                            kind: 'passing',
+                            title: 'Passing-in/out papers',
+                            name: movement.passingPaperOriginalName || 'Open passing document',
+                            type: movement.passingPaperContentType
+                        });
+                    }
+                    const papersHtml = attachments.length
+                        ? attachments.map((paper) => `
+                            <button type="button" class="btn"
+                                onclick="RiderIoPage.showDocument('${encodeURIComponent(movement.id)}', '${paper.kind}')"
+                                style="background:#eff6ff;color:#1d4ed8;">
+                                <i class="fas ${paper.type === 'application/pdf' ? 'fa-file-pdf' : 'fa-file-image'}"></i>
+                                ${this._esc(paper.title)}: ${this._esc(paper.name)}
+                            </button>`).join(' ')
+                        : '<span style="color:#64748b;">No documents attached.</span>';
+
+                    content.innerHTML = `
+                        <div class="movement-details-grid">${fieldsHtml}</div>
+                        <div style="margin-top:16px;">
+                            <strong style="display:block;margin-bottom:8px;">Attached documents</strong>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">${papersHtml}</div>
+                        </div>`;
+                    document.querySelectorAll('#recentMove .movement-row').forEach((row) => {
+                        row.classList.toggle('is-selected', row.dataset.movementId === movementId);
+                    });
+                } catch (error) {
+                    if (requestVersion === this._detailRequestVersion) {
+                        content.innerHTML = `<p style="color:#e11d48;margin:0;">${this._esc(error.message || 'Could not load movement details.')}</p>`;
+                    }
+                }
+            },
+
+            closeDetails() {
+                this._detailRequestVersion++;
+                this._selectedMovement = null;
+                this._selectedMovementId = null;
+                document.getElementById('movementDetailsModal').classList.remove('active');
+                document.body.classList.remove('movement-details-open');
+                document.querySelectorAll('#recentMove .movement-row').forEach((row) => row.classList.remove('is-selected'));
+            },
+
+            deleteSelectedMovement() {
+                if (this._selectedMovement) {
+                    this.deleteMovement(encodeURIComponent(this._selectedMovement.id));
+                }
+            },
+
+            async deleteMovement(encodedId) {
+                const movementId = decodeURIComponent(encodedId);
+                const movement = this._allMovements.find((row) => String(row.id) === movementId);
+                const bikeNumber = movement && movement.bikeNumber ? movement.bikeNumber : 'this bike';
+                if (!confirm(`Delete the ${movement && movement.direction || ''} movement for ${bikeNumber}? This permanently deletes the transaction and its documents.`)) {
+                    return;
+                }
+
+                try {
+                    await App.apiCall(`/passing-logs/rider-movements/${encodeURIComponent(movementId)}`, 'DELETE');
+                    this._allMovements = this._allMovements.filter((row) => String(row.id) !== movementId);
+                    this._filteredMovements = this._filteredMovements.filter((row) => String(row.id) !== movementId);
+                    if (String(this._selectedMovementId) === movementId) this.closeDetails();
+                    this.renderMovements(this._filteredMovements);
+                    this.updateSearchCount();
+                    App.showToast('Movement deleted.', 'success');
+                } catch (error) {
+                    App.showToast(error.message || 'Could not delete movement.', 'error');
                 }
             },
 

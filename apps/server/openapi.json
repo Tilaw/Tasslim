@@ -1513,6 +1513,21 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
+      },
+      "delete": {
+        "tags": ["Passing logs"],
+        "summary": "Delete a rider movement",
+        "description": "Permanently deletes a movement and its stored documents. Restricted to administrators and store managers.",
+        "operationId": "deleteRiderMovement",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "Movement UUID", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Movement deleted." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "description": "Insufficient permissions." },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
       }
     },
     "/api/v1/passing-logs/rider-movements/{id}/documents/{kind}": {

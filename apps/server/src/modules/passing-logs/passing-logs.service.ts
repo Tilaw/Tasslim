@@ -126,6 +126,14 @@ export class PassingLogsService {
         return rows[0] || null;
     }
 
+    static async deleteRiderMovement(id: string) {
+        const [result]: any = await pool.execute(
+            'DELETE FROM rider_bike_movements WHERE id = ?',
+            [id]
+        );
+        return result.affectedRows > 0;
+    }
+
     static async getRiderMovementDocument(id: string, kind: 'handover' | 'passing') {
         const columns = kind === 'handover'
             ? {
