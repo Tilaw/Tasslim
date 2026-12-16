@@ -16,6 +16,12 @@ router.post(
 
 router.get('/rider-movements', PassingLogsController.listRiderMovements);
 router.get('/rider-movements/:id', PassingLogsController.getRiderMovementById);
+router.delete(
+    '/rider-movements/:id',
+    requireRole('super_admin', 'admin', 'store_manager'),
+    PassingLogsController.deleteRiderMovement
+);
+router.get('/rider-movements/:id/documents/:kind', PassingLogsController.getRiderMovementDocument);
 router.post(
     '/rider-movements',
     requireRole('super_admin', 'admin', 'store_manager', 'inventory_manager', 'staff'),

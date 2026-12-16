@@ -39,13 +39,89 @@
             gap: 14px;
         }
 
+        .movement-row {
+            cursor: pointer;
+        }
+
+        .movement-row:hover,
+        .movement-row.is-selected {
+            background: #eff6ff;
+        }
+
+        .movement-details-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .details-modal {
+            display: none;
+            position: fixed;
+            z-index: 9000;
+            inset: 0;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto;
+            background: rgba(15, 23, 42, 0.68);
+        }
+
+        .details-modal.active {
+            display: flex;
+        }
+
+        .movement-details-card {
+            width: min(920px, 100%);
+            max-height: calc(100vh - 40px);
+            margin: auto;
+            overflow-y: auto;
+            background: #fff;
+        }
+
+        body.movement-details-open {
+            overflow: hidden;
+        }
+
+        .movement-detail {
+            min-width: 0;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+
+        .movement-detail-label {
+            display: block;
+            margin-bottom: 5px;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .movement-detail-value {
+            overflow-wrap: anywhere;
+            color: #0f172a;
+            font-weight: 600;
+        }
+
         @media (max-width: 640px) {
             .form-grid-2 {
                 grid-template-columns: 1fr;
             }
+
+            .movement-details-grid {
+                grid-template-columns: 1fr 1fr;
+            }
         }
 
-        /* Image Modal Styles */
+        @media (max-width: 420px) {
+            .movement-details-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Document preview modal styles */
         .image-modal {
             display: none;
             position: fixed;
@@ -81,6 +157,14 @@
             object-fit: contain;
             border-radius: 8px;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .image-modal-pdf {
+            width: min(1100px, 90vw);
+            height: 80vh;
+            border: 0;
+            border-radius: 8px;
+            background: #fff;
         }
 
         .image-modal-close {
@@ -245,13 +329,15 @@
                     <div class="form-grid-2" style="margin-top:18px;">
                         <div class="form-group">
                             <label class="form-label">Handover Papers</label>
-                            <input type="file" id="mHandoverPaper" class="form-control" accept="image/*">
-                            <small style="color:#6b7280;">Upload image (JPEG, PNG, GIF, WebP - Max 5MB)</small>
+                            <input type="file" id="mHandoverPaper" class="form-control"
+                                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,image/jpeg,image/png,image/gif,image/webp,application/pdf">
+                            <small style="color:#6b7280;">Upload an image or PDF (Max 5MB)</small>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Passing-In/Out Papers</label>
-                            <input type="file" id="mPassingPaper" class="form-control" accept="image/*">
-                            <small style="color:#6b7280;">Upload image (JPEG, PNG, GIF, WebP - Max 5MB)</small>
+                            <input type="file" id="mPassingPaper" class="form-control"
+                                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,image/jpeg,image/png,image/gif,image/webp,application/pdf">
+                            <small style="color:#6b7280;">Upload an image or PDF (Max 5MB)</small>
                         </div>
                     </div>
 
@@ -309,29 +395,64 @@
                     <div id="searchResultCount" style="margin-top:8px;color:#6b7280;font-size:14px;"></div>
                 </div>
 
-                <div class="card-body table-container" style="overflow-x:auto;">
-                    <table class="activity-table">
-                        <thead>
-                            <tr>
-                                <th>When</th>
-                                <th>Dir</th>
-                                <th>Bike</th>
-                                <th>Phone</th>
-                                <th>Rider</th>
-                                <th>ID</th>
-                                <th>City</th>
-                                <th>Company</th>
-                                <th>Date</th>
-                                <th>Time</th>
-                                <th>Documents</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentMove">
-                            <tr>
-                                <td colspan="11" style="text-align:center;color:#9ca3af;padding:16px;">Loading…</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="card-body" style="padding:0;">
+                    <!-- Scroll hint at top -->
+                    <div style="padding:12px 16px;background:#f8fafc;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;">
+                        <div style="display:flex;align-items:center;gap:8px;color:#64748b;font-size:13px;">
+                            <i class="fas fa-arrows-alt-h"></i>
+                            <span>Scroll right to view all columns →</span>
+                        </div>
+                        <div style="color:#64748b;font-size:13px;">
+                            <i class="fas fa-columns"></i> 12 columns
+                        </div>
+                    </div>
+
+                    <!-- Scrollable table container with shadow indicators -->
+                    <div class="table-scroll-container" style="overflow-x:auto;position:relative;">
+                        <table class="activity-table">
+                            <thead>
+                                <tr>
+                                    <th style="position:sticky;left:0;background:#fff;z-index:2;">Actions</th>
+                                    <th>When</th>
+                                    <th>Dir</th>
+                                    <th>Bike</th>
+                                    <th>Phone</th>
+                                    <th>Rider</th>
+                                    <th>ID</th>
+                                    <th>City</th>
+                                    <th>Company</th>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Documents</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentMove">
+                                <tr>
+                                    <td colspan="12" style="text-align:center;color:#9ca3af;padding:16px;">Loading…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="details-modal" id="movementDetailsModal"
+                onclick="if(event.target === this) RiderIoPage.closeDetails()">
+                <div class="card log-card movement-details-card" id="movementDetailsCard"
+                    role="dialog" aria-modal="true" aria-labelledby="movementDetailsHeading" tabindex="-1">
+                    <div class="card-header"
+                        style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                        <h3 id="movementDetailsHeading" style="margin:0;">Movement details</h3>
+                        <div style="display:flex;gap:8px;">
+                            <button type="button" id="detailDeleteButton" class="btn btn-danger"
+                                style="display:none;" onclick="RiderIoPage.deleteSelectedMovement()">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                            <button type="button" class="btn" style="background:#f1f5f9;color:#334155;"
+                                onclick="RiderIoPage.closeDetails()">Close</button>
+                        </div>
+                    </div>
+                    <div id="movementDetailsContent" class="card-body"></div>
                 </div>
             </div>
         </main>
@@ -342,6 +463,7 @@
         <span class="image-modal-close" onclick="RiderIoPage.closeImageModal()">&times;</span>
         <div class="image-modal-content">
             <img id="modalImage" class="image-modal-image" src="" alt="Document">
+            <iframe id="modalPdf" class="image-modal-pdf" title="PDF document" style="display:none;"></iframe>
             <div id="modalTitle" class="image-modal-title"></div>
         </div>
     </div>
@@ -349,6 +471,12 @@
     <script src="js/env.js"></script><script src="js/config.js"></script>
     <script src="js/app.js"></script>
     <script>
+        // 🔍 VERSION CHECK - Shows which file version is loaded
+        console.log('═══════════════════════════════════════');
+        console.log('🔍 FILE VERSION: 2024-11-18 v2.0 - With Modal & All 11 Columns');
+        console.log('🔍 Loaded at:', new Date().toISOString());
+        console.log('═══════════════════════════════════════');
+
         function riderIoNormKey(k) {
             return String(k || '').trim().toLowerCase().replace(/\s+/g, '');
         }
@@ -404,8 +532,14 @@
             _submitting: false,
             _allMovements: [], // Store all movements for client-side filtering
             _filteredMovements: [], // Store filtered results
+            _canDelete: false,
+            _selectedMovement: null,
+            _selectedMovementId: null,
+            _detailRequestVersion: 0,
 
             init() {
+                const user = App.getCurrentUser();
+                this._canDelete = Boolean(user && ['super_admin', 'admin', 'store_manager'].includes(user.role));
                 const d = new Date();
                 document.getElementById('mDate').value = d.toISOString().slice(0, 10);
                 document.getElementById('mTime').value = d.toTimeString().slice(0, 5);
@@ -420,6 +554,12 @@
                         }
                     });
                 }
+                document.addEventListener('keydown', (event) => {
+                    const modal = document.getElementById('movementDetailsModal');
+                    if (event.key === 'Escape' && modal.classList.contains('active')) {
+                        this.closeDetails();
+                    }
+                });
             },
 
             _esc(s) {
@@ -441,7 +581,7 @@
                     this.renderMovements(rows);
                     this.updateSearchCount();
                 } catch (e) {
-                    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#e11d48;">Could not load list.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#e11d48;">Could not load list.</td></tr>';
                 }
             },
 
@@ -450,7 +590,7 @@
                 tbody.innerHTML = '';
                 
                 if (rows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#9ca3af;padding:16px;">No records found.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#9ca3af;padding:16px;">No records found.</td></tr>';
                     return;
                 }
 
@@ -459,28 +599,55 @@
                     const when = r.createdAt ? new Date(r.createdAt).toLocaleString() : '-';
                     const md = r.movementDate || '-';
                     const mt = r.movementTime || '-';
-                    
-                    // Build documents column with modal functionality
-                    let docsHtml = '';
-                    if (r.handoverPaperPath || r.passingPaperPath) {
-                        docsHtml = '<div style="display:flex;gap:4px;flex-wrap:wrap;">';
-                        if (r.handoverPaperPath) {
-                            const serverUrl = window.API_BASE_URL.replace('/api/v1', '');
-                            const imageUrl = `${serverUrl}/${r.handoverPaperPath}`;
-                            docsHtml += `<button onclick="RiderIoPage.showImageModal('${imageUrl}', 'Handover Papers')" title="View Handover Papers" style="background:none;border:none;color:#2563eb;cursor:pointer;padding:4px;"><i class="fas fa-file-image"></i> H</button>`;
+                    const encodedId = encodeURIComponent(r.id || '');
+                    tr.classList.add('movement-row');
+                    tr.dataset.movementId = String(r.id || '');
+                    tr.tabIndex = 0;
+                    tr.setAttribute('aria-label', `View movement details for bike ${r.bikeNumber || ''}`);
+                    if (String(r.id) === String(this._selectedMovementId)) {
+                        tr.classList.add('is-selected');
+                    }
+                    tr.addEventListener('click', (event) => {
+                        if (event.target.closest('button, a')) return;
+                        this.showDetails(encodedId);
+                    });
+                    tr.addEventListener('keydown', (event) => {
+                        if (event.target === tr && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            this.showDetails(encodedId);
                         }
-                        if (r.passingPaperPath) {
-                            const serverUrl = window.API_BASE_URL.replace('/api/v1', '');
-                            const imageUrl = `${serverUrl}/${r.passingPaperPath}`;
-                            docsHtml += `<button onclick="RiderIoPage.showImageModal('${imageUrl}', 'Passing Papers')" title="View Passing Papers" style="background:none;border:none;color:#16a34a;cursor:pointer;padding:4px;"><i class="fas fa-file-image"></i> P</button>`;
+                    });
+                    
+                    let docsHtml = '';
+                    const hasHandoverPaper = Boolean(r.handoverPaperPath || r.hasHandoverPaper);
+                    const hasPassingPaper = Boolean(r.passingPaperPath || r.hasPassingPaper);
+                    if (hasHandoverPaper || hasPassingPaper) {
+                        docsHtml = '<div style="display:flex;gap:4px;flex-wrap:wrap;">';
+                        if (hasHandoverPaper) {
+                            const pdf = r.handoverPaperContentType === 'application/pdf' || /\.pdf$/i.test(r.handoverPaperOriginalName || r.handoverPaperPath || '');
+                            const icon = pdf ? 'fa-file-pdf' : 'fa-file-image';
+                            docsHtml += `<button onclick="RiderIoPage.showDocument('${encodeURIComponent(r.id)}', 'handover')" title="View Handover Papers" style="background:none;border:none;color:#2563eb;cursor:pointer;padding:4px;"><i class="fas ${icon}"></i> H</button>`;
+                        }
+                        if (hasPassingPaper) {
+                            const pdf = r.passingPaperContentType === 'application/pdf' || /\.pdf$/i.test(r.passingPaperOriginalName || r.passingPaperPath || '');
+                            const icon = pdf ? 'fa-file-pdf' : 'fa-file-image';
+                            docsHtml += `<button onclick="RiderIoPage.showDocument('${encodeURIComponent(r.id)}', 'passing')" title="View Passing Papers" style="background:none;border:none;color:#16a34a;cursor:pointer;padding:4px;"><i class="fas ${icon}"></i> P</button>`;
                         }
                         docsHtml += '</div>';
                     } else {
                         docsHtml = '-';
                     }
 
+                    const actionsHtml = `<div style="display:flex;gap:5px;align-items:center;">
+                        <button type="button" class="btn" onclick="RiderIoPage.showDetails('${encodedId}')"
+                            style="padding:4px 8px;background:#eff6ff;color:#1d4ed8;">Details</button>
+                        ${this._canDelete ? `<button type="button" class="btn btn-danger"
+                            onclick="RiderIoPage.deleteMovement('${encodedId}')" title="Delete movement"
+                            style="padding:4px 8px;"><i class="fas fa-trash"></i></button>` : ''}
+                    </div>`;
                     tr.innerHTML = `
-                        <td>${when}</td>
+                        <td>${actionsHtml}</td>
+                        <td>${this._esc(when)}</td>
                         <td><strong>${this._esc(r.direction)}</strong></td>
                         <td>${this._esc(r.bikeNumber)}</td>
                         <td>${this._esc(r.phone)}</td>
@@ -550,6 +717,132 @@
                     } else {
                         countEl.textContent = `Showing ${filtered} of ${total} movement${total !== 1 ? 's' : ''}`;
                     }
+                }
+            },
+
+            async showDetails(encodedId) {
+                const movementId = decodeURIComponent(encodedId);
+                const modal = document.getElementById('movementDetailsModal');
+                const card = document.getElementById('movementDetailsCard');
+                const content = document.getElementById('movementDetailsContent');
+                const heading = document.getElementById('movementDetailsHeading');
+                const deleteButton = document.getElementById('detailDeleteButton');
+                const requestVersion = ++this._detailRequestVersion;
+                this._selectedMovementId = movementId;
+                this._selectedMovement = null;
+                modal.classList.add('active');
+                document.body.classList.add('movement-details-open');
+                card.focus({ preventScroll: true });
+                heading.textContent = 'Movement details';
+                content.innerHTML = '<p style="color:#64748b;margin:0;">Loading movement details...</p>';
+                deleteButton.style.display = this._canDelete ? 'inline-flex' : 'none';
+                document.querySelectorAll('#recentMove .movement-row').forEach((row) => {
+                    row.classList.toggle('is-selected', row.dataset.movementId === movementId);
+                });
+
+                try {
+                    const res = await App.apiCall(`/passing-logs/rider-movements/${encodeURIComponent(movementId)}`, 'GET');
+                    if (requestVersion !== this._detailRequestVersion) return;
+                    if (!res || !res.success || !res.data) throw new Error('Movement details were not found.');
+                    const movement = res.data;
+                    this._selectedMovement = movement;
+                    heading.textContent = `Movement details - ${movement.bikeNumber || 'Bike'}`;
+
+                    const fields = [
+                        ['Direction', movement.direction],
+                        ['Bike number', movement.bikeNumber],
+                        ['Phone number', movement.phone],
+                        ['Rider name', movement.riderName],
+                        ['Rider ID', movement.riderId],
+                        ['City', movement.city],
+                        ['Company', movement.company],
+                        ['Movement date', movement.movementDate],
+                        ['Movement time', movement.movementTime],
+                        ['Recorded at', movement.createdAt ? new Date(movement.createdAt).toLocaleString() : ''],
+                        ['Transaction ID', movement.id]
+                    ];
+                    const fieldsHtml = fields.map(([label, value]) => `
+                        <div class="movement-detail">
+                            <span class="movement-detail-label">${this._esc(label)}</span>
+                            <span class="movement-detail-value">${this._esc(value || '-')}</span>
+                        </div>`).join('');
+
+                    const attachments = [];
+                    if (movement.handoverPaperPath || movement.hasHandoverPaper) {
+                        attachments.push({
+                            kind: 'handover',
+                            title: 'Handover papers',
+                            name: movement.handoverPaperOriginalName || 'Open handover document',
+                            type: movement.handoverPaperContentType
+                        });
+                    }
+                    if (movement.passingPaperPath || movement.hasPassingPaper) {
+                        attachments.push({
+                            kind: 'passing',
+                            title: 'Passing-in/out papers',
+                            name: movement.passingPaperOriginalName || 'Open passing document',
+                            type: movement.passingPaperContentType
+                        });
+                    }
+                    const papersHtml = attachments.length
+                        ? attachments.map((paper) => `
+                            <button type="button" class="btn"
+                                onclick="RiderIoPage.showDocument('${encodeURIComponent(movement.id)}', '${paper.kind}')"
+                                style="background:#eff6ff;color:#1d4ed8;">
+                                <i class="fas ${paper.type === 'application/pdf' ? 'fa-file-pdf' : 'fa-file-image'}"></i>
+                                ${this._esc(paper.title)}: ${this._esc(paper.name)}
+                            </button>`).join(' ')
+                        : '<span style="color:#64748b;">No documents attached.</span>';
+
+                    content.innerHTML = `
+                        <div class="movement-details-grid">${fieldsHtml}</div>
+                        <div style="margin-top:16px;">
+                            <strong style="display:block;margin-bottom:8px;">Attached documents</strong>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">${papersHtml}</div>
+                        </div>`;
+                    document.querySelectorAll('#recentMove .movement-row').forEach((row) => {
+                        row.classList.toggle('is-selected', row.dataset.movementId === movementId);
+                    });
+                } catch (error) {
+                    if (requestVersion === this._detailRequestVersion) {
+                        content.innerHTML = `<p style="color:#e11d48;margin:0;">${this._esc(error.message || 'Could not load movement details.')}</p>`;
+                    }
+                }
+            },
+
+            closeDetails() {
+                this._detailRequestVersion++;
+                this._selectedMovement = null;
+                this._selectedMovementId = null;
+                document.getElementById('movementDetailsModal').classList.remove('active');
+                document.body.classList.remove('movement-details-open');
+                document.querySelectorAll('#recentMove .movement-row').forEach((row) => row.classList.remove('is-selected'));
+            },
+
+            deleteSelectedMovement() {
+                if (this._selectedMovement) {
+                    this.deleteMovement(encodeURIComponent(this._selectedMovement.id));
+                }
+            },
+
+            async deleteMovement(encodedId) {
+                const movementId = decodeURIComponent(encodedId);
+                const movement = this._allMovements.find((row) => String(row.id) === movementId);
+                const bikeNumber = movement && movement.bikeNumber ? movement.bikeNumber : 'this bike';
+                if (!confirm(`Delete the ${movement && movement.direction || ''} movement for ${bikeNumber}? This permanently deletes the transaction and its documents.`)) {
+                    return;
+                }
+
+                try {
+                    await App.apiCall(`/passing-logs/rider-movements/${encodeURIComponent(movementId)}`, 'DELETE');
+                    this._allMovements = this._allMovements.filter((row) => String(row.id) !== movementId);
+                    this._filteredMovements = this._filteredMovements.filter((row) => String(row.id) !== movementId);
+                    if (String(this._selectedMovementId) === movementId) this.closeDetails();
+                    this.renderMovements(this._filteredMovements);
+                    this.updateSearchCount();
+                    App.showToast('Movement deleted.', 'success');
+                } catch (error) {
+                    App.showToast(error.message || 'Could not delete movement.', 'error');
                 }
             },
 
@@ -690,12 +983,23 @@
                 // Add file uploads if present
                 const handoverPaperInput = document.getElementById('mHandoverPaper');
                 const passingPaperInput = document.getElementById('mPassingPaper');
+                const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
                 
                 if (handoverPaperInput.files && handoverPaperInput.files[0]) {
-                    formData.append('handoverPaper', handoverPaperInput.files[0]);
+                    const file = handoverPaperInput.files[0];
+                    if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+                        App.showToast('Handover document must be a JPEG, PNG, GIF, WebP image, or PDF no larger than 5MB.', 'warning');
+                        return;
+                    }
+                    formData.append('handoverPaper', file);
                 }
                 if (passingPaperInput.files && passingPaperInput.files[0]) {
-                    formData.append('passingPaper', passingPaperInput.files[0]);
+                    const file = passingPaperInput.files[0];
+                    if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+                        App.showToast('Passing document must be a JPEG, PNG, GIF, WebP image, or PDF no larger than 5MB.', 'warning');
+                        return;
+                    }
+                    formData.append('passingPaper', file);
                 }
 
                 if (this._submitting) return;
@@ -721,31 +1025,86 @@
                 }
             },
 
-            showImageModal(imageUrl, title) {
+            async showDocument(encodedId, kind) {
                 const modal = document.getElementById('imageModal');
                 const modalImage = document.getElementById('modalImage');
+                const modalPdf = document.getElementById('modalPdf');
                 const modalTitle = document.getElementById('modalTitle');
-                
-                if (modal && modalImage && modalTitle) {
-                    modalImage.src = imageUrl;
-                    modalTitle.textContent = title || 'Document';
-                    modal.classList.add('active');
-                    
-                    // Handle image load error
-                    modalImage.onerror = function() {
-                        modalTitle.innerHTML = '<div class="image-modal-error"><i class="fas fa-exclamation-triangle" style="font-size:48px;margin-bottom:16px;"></i><br>Failed to load image.<br>The file may not exist or the server is unreachable.</div>';
+                if (!modal || !modalImage || !modalPdf || !modalTitle) return;
+
+                this.closeImageModal();
+                const title = kind === 'handover' ? 'Handover Papers' : 'Passing Papers';
+                modalTitle.textContent = title;
+                modal.classList.add('active');
+
+                const endpoint = `/passing-logs/rider-movements/${encodeURIComponent(decodeURIComponent(encodedId))}/documents/${kind}`;
+                const requestDocument = async (retried = false) => {
+                    const session = App.getCurrentUser();
+                    const headers = {};
+                    if (session && session.token) headers.Authorization = `Bearer ${session.token}`;
+                    const response = await fetch(`${window.API_BASE_URL}${endpoint}`, { headers });
+
+                    if (response.status === 401 && !retried && session && session.refreshToken) {
+                        const refreshResponse = await fetch(`${window.API_BASE_URL}/auth/refresh`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ refreshToken: session.refreshToken })
+                        });
+                        const refreshed = await refreshResponse.json();
+                        if (refreshed.success && refreshed.data && refreshed.data.token) {
+                            App._setSession({
+                                ...session,
+                                token: refreshed.data.token,
+                                refreshToken: refreshed.data.refreshToken || session.refreshToken
+                            });
+                            return requestDocument(true);
+                        }
+                    }
+
+                    if (!response.ok) {
+                        let message = 'Could not load document.';
+                        try {
+                            const result = await response.json();
+                            message = result.error && result.error.message || message;
+                        } catch (e) {
+                            // Keep the fallback message when the server response is not JSON.
+                        }
+                        throw new Error(message);
+                    }
+                    return response;
+                };
+
+                try {
+                    const response = await requestDocument();
+                    const blob = await response.blob();
+                    const contentType = response.headers.get('Content-Type') || blob.type;
+                    if (this._documentObjectUrl) URL.revokeObjectURL(this._documentObjectUrl);
+                    this._documentObjectUrl = URL.createObjectURL(blob);
+
+                    if (contentType.includes('application/pdf')) {
                         modalImage.style.display = 'none';
-                    };
-                    
-                    modalImage.onload = function() {
+                        modalPdf.style.display = 'block';
+                        modalPdf.src = this._documentObjectUrl;
+                    } else if (contentType.startsWith('image/')) {
+                        modalPdf.style.display = 'none';
                         modalImage.style.display = 'block';
-                    };
+                        modalImage.src = this._documentObjectUrl;
+                        modalImage.onerror = () => {
+                            modalTitle.textContent = 'Failed to display this image.';
+                            modalImage.style.display = 'none';
+                        };
+                    } else {
+                        throw new Error('This document format cannot be previewed.');
+                    }
+                } catch (error) {
+                    modalTitle.textContent = error.message || 'Could not load document.';
                 }
             },
 
             closeImageModal() {
                 const modal = document.getElementById('imageModal');
                 const modalImage = document.getElementById('modalImage');
+                const modalPdf = document.getElementById('modalPdf');
                 const modalTitle = document.getElementById('modalTitle');
                 
                 if (modal) {
@@ -753,9 +1112,18 @@
                     if (modalImage) {
                         modalImage.src = '';
                         modalImage.style.display = 'block';
+                        modalImage.onerror = null;
+                    }
+                    if (modalPdf) {
+                        modalPdf.src = 'about:blank';
+                        modalPdf.style.display = 'none';
                     }
                     if (modalTitle) {
                         modalTitle.textContent = '';
+                    }
+                    if (this._documentObjectUrl) {
+                        URL.revokeObjectURL(this._documentObjectUrl);
+                        this._documentObjectUrl = null;
                     }
                 }
             }

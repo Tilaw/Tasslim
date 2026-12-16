@@ -256,8 +256,12 @@ export async function migrate() {
         const riderMovementDocCols = [
             { name: 'handover_paper_path', type: 'VARCHAR(500)' },
             { name: 'handover_paper_original_name', type: 'VARCHAR(255)' },
+            { name: 'handover_paper_data', type: 'LONGBLOB NULL' },
+            { name: 'handover_paper_content_type', type: 'VARCHAR(100)' },
             { name: 'passing_paper_path', type: 'VARCHAR(500)' },
-            { name: 'passing_paper_original_name', type: 'VARCHAR(255)' }
+            { name: 'passing_paper_original_name', type: 'VARCHAR(255)' },
+            { name: 'passing_paper_data', type: 'LONGBLOB NULL' },
+            { name: 'passing_paper_content_type', type: 'VARCHAR(100)' }
         ];
 
         for (const col of riderMovementDocCols) {
